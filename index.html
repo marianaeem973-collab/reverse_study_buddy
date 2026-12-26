@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Reverse Study Buddy — Teach the AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: '#0b0f17',
+            card: '#121826',
+            card2: '#182133',
+            accent: '#38bdf8',
+            accent2: '#a78bfa',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+    html, body {
+      height: 100%;
+      background-color: #0b0f17;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .app-shell {
+      padding-top: var(--safe-top);
+      padding-bottom: calc(76px + var(--safe-bottom));
+    }
+    .bottom-nav {
+      padding-bottom: calc(10px + var(--safe-bottom));
+    }
+    .chat-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg-pop {
+      animation: popIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div id="app" class="min-h-screen flex flex-col max-w-md mx-auto bg-surface border-x border-slate-800/70 shadow-2xl relative">
+    <!-- Top App Bar -->
+    <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-violet-500 flex items-center justify-center text-slate-950 font-extrabold text-sm shrink-0 shadow-lg shadow-sky-500/20">
+          AI
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-bold tracking-tight truncate">Reverse Study Buddy</h1>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">TEACH</span>
+          </div>
+          <p id="header-topic" class="text-[11px] text-slate-400 truncate">SQL &amp; MySQL Joins</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-streak" title="Teaching streak" class="px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1">
+          <span>🔥</span><span id="streak-count">0</span>
+        </button>
+        <button id="btn-phone-guide" class="px-2.5 py-1.5 rounded-xl bg-card2 hover:bg-slate-700/70 border border-slate-700/80 text-slate-200 text-xs font-medium flex items-center gap-1 transition">
+          <span>📱</span><span>Phone</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Understanding Meter Bar (Shown on Teach tab) -->
+    <div id="meter-strip" class="px-4 py-2.5 bg-card/80 border-b border-slate-800/70">
+      <div class="flex items-center justify-between text-xs mb-1.5">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400 font-medium">AI Understanding</span>
+          <span id="persona-pill" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">
+            Confused Freshman
+          </span>
+        </div>
+        <span id="meter-value" class="font-mono font-bold text-sky-300">12%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+        <div id="meter-fill" class="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-500" style="width: 12%"></div>
+      </div>
+    </div>
+
+    <!-- Main View Area -->
+    <main class="app-shell flex-1 flex flex-col overflow-hidden">
+      <!-- TAB 1: TEACH -->
+      <section id="tab-teach" class="flex-1 flex flex-col overflow-hidden">
+        <!-- Persona Switcher Row -->
+        <div class="px-4 pt-2.5 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-800/50">
+          <span class="text-[11px] text-slate-500 shrink-0 mr-1">Student:</span>
+          <button data-persona="freshman" class="persona-btn shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition">Confused Freshman</button>
+          <button data-persona="skeptic" class="persona-btn shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition">Skeptical Skeptic</button>
+          <button data-persona="pedant" class="persona-btn shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border transition">Literal Pedant</button>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chat-messages" class="chat-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3"></div>
+
+        <!-- Quick Action Chips -->
+        <div class="px-4 py-2 flex items-center gap-2 overflow-x-auto border-t border-slate-800/60 bg-surface/60">
+          <button id="btn-hint" class="shrink-0 px-3 py-1.5 rounded-full bg-card2 hover:bg-slate-700/80 border border-slate-700 text-xs text-sky-300 font-medium transition">
+            💡 Socratic Hint
+          </button>
+          <button id="btn-quiz" class="shrink-0 px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs text-amber-200 font-medium transition">
+            ⚡ Challenge / Quiz Me
+          </button>
+          <button id="btn-save-session" class="shrink-0 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs text-emerald-200 font-medium transition">
+            💾 Save Session
+          </button>
+          <button id="btn-reset-chat" class="shrink-0 px-3 py-1.5 rounded-full bg-card hover:bg-slate-800 border border-slate-700/70 text-xs text-slate-300 transition">
+            ↺ Reset
+          </button>
+        </div>
+
+        <!-- Composer -->
+        <form id="teach-form" class="px-3 py-2.5 bg-card border-t border-slate-800 flex items-end gap-2">
+          <textarea
+            id="teach-input"
+            rows="1"
+            placeholder="Explain it simply, give an example, or answer the AI's quiz..."
+            class="flex-1 resize-none rounded-2xl bg-slate-900 border border-slate-700/80 focus:border-sky-400 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 max-h-32"
+          ></textarea>
+          <button
+            type="submit"
+            class="h-10 px-4 rounded-2xl bg-sky-400 hover:bg-sky-300 active:scale-95 text-slate-950 font-bold text-sm transition shrink-0"
+          >
+            Teach
+          </button>
+        </form>
+      </section>
+
+      <!-- TAB 2: TOPICS -->
+      <section id="tab-topics" class="hidden flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div>
+          <h2 class="text-base font-bold">Choose a Topic to Teach</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Pick a preset or enter any custom concept you're revising.</p>
+        </div>
+
+        <div id="preset-cards" class="space-y-2.5"></div>
+
+        <div class="rounded-2xl bg-card border border-slate-800 p-4 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-sky-300">Custom Topic</div>
+          <input
+            id="custom-topic-title"
+            type="text"
+            placeholder="e.g., TCP vs UDP, Big-O Notation, Photosynthesis"
+            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm focus:border-sky-400 focus:outline-none"
+          />
+          <input
+            id="custom-topic-keywords"
+            type="text"
+            placeholder="Key terms to cover (comma separated, optional)"
+            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2.5 text-sm focus:border-sky-400 focus:outline-none"
+          />
+          <button id="btn-start-custom" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-violet-400 text-slate-950 font-bold text-sm hover:opacity-95 transition">
+            Start Teaching Custom Topic
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: RUBRIC -->
+      <section id="tab-rubric" class="hidden flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">Mastery Rubric &amp; Hints</h2>
+            <p id="rubric-topic-label" class="text-xs text-slate-400">SQL &amp; MySQL Joins</p>
+          </div>
+          <span id="rubric-score-badge" class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono text-xs font-bold">
+            0 / 4
+          </span>
+        </div>
+
+        <div id="rubric-checklist" class="space-y-2.5"></div>
+
+        <div class="rounded-2xl bg-card border border-slate-800 p-4 space-y-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-amber-300">Socratic Teaching Prompts</div>
+          <ul id="socratic-hints-list" class="space-y-2 text-xs text-slate-300 list-disc pl-4"></ul>
+        </div>
+      </section>
+
+      <!-- TAB 4: HISTORY -->
+      <section id="tab-history" class="hidden flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold">Saved Sessions</h2>
+            <p class="text-xs text-slate-400">Stored locally on your phone via localStorage.</p>
+          </div>
+          <button id="btn-clear-history" class="text-xs text-rose-300 hover:text-rose-200 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25">
+            Clear All
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-card border border-slate-800 p-3 text-center">
+            <div id="stat-sessions" class="text-lg font-extrabold text-sky-300 font-mono">0</div>
+            <div class="text-[10px] text-slate-400 uppercase">Sessions</div>
+          </div>
+          <div class="rounded-xl bg-card border border-slate-800 p-3 text-center">
+            <div id="stat-streak" class="text-lg font-extrabold text-amber-300 font-mono">0d</div>
+            <div class="text-[10px] text-slate-400 uppercase">Streak</div>
+          </div>
+          <div class="rounded-xl bg-card border border-slate-800 p-3 text-center">
+            <div id="stat-best" class="text-lg font-extrabold text-emerald-300 font-mono">0%</div>
+            <div class="text-[10px] text-slate-400 uppercase">Best Score</div>
+          </div>
+        </div>
+
+        <div id="history-list" class="space-y-2.5"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-surface/95 backdrop-blur-md border-t border-slate-800 px-2 pt-1.5 flex items-center justify-around">
+      <button data-tab="teach" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-sky-300 transition">
+        <span class="text-base leading-none">🎓</span>
+        <span class="text-[11px] font-semibold mt-1">Teach</span>
+      </button>
+      <button data-tab="topics" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 transition">
+        <span class="text-base leading-none">📚</span>
+        <span class="text-[11px] font-medium mt-1">Topics</span>
+      </button>
+      <button data-tab="rubric" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 transition">
+        <span class="text-base leading-none">✅</span>
+        <span class="text-[11px] font-medium mt-1">Rubric</span>
+      </button>
+      <button data-tab="history" class="nav-btn flex-1 flex flex-col items-center py-1.5 rounded-xl text-slate-400 transition">
+        <span class="text-base leading-none">🗂️</span>
+        <span class="text-[11px] font-medium mt-1">History</span>
+      </button>
+    </nav>
+
+    <!-- Open on Phone / Install Guide Modal -->
+    <div id="phone-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-md rounded-3xl bg-card border border-slate-700 p-5 space-y-4 max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold">Open on Phone &amp; Install Guide</h3>
+            <p class="text-xs text-slate-400">Run directly in mobile browser or wrap as an APK.</p>
+          </div>
+          <button id="btn-close-modal" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-sm">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-1.5">
+            <div class="font-bold text-sky-300">1. Android Chrome (Home Screen App)</div>
+            <p>Upload <code class="font-mono text-slate-100">reverse_study_buddy.html</code> to GitHub Pages, Netlify, or send via local server → open in Chrome → tap <strong>⋮ Menu</strong> → <strong>Add to Home screen</strong>.</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-1.5">
+            <div class="font-bold text-violet-300">2. iPhone Safari (Web App)</div>
+            <p>Open the hosted link in Safari → tap <strong>Share (□↑)</strong> → <strong>Add to Home Screen</strong>. Runs full-screen with safe-area padding.</p>
+          </div>
+
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-1.5">
+            <div class="font-bold text-emerald-300">3. Wrap in Android WebView APK</div>
+            <p>In Android Studio, place this HTML file in <code class="font-mono text-slate-100">app/src/main/assets/index.html</code> and load it with:</p>
+            <pre class="font-mono text-[11px] bg-black/60 p-2.5 rounded-xl overflow-x-auto text-emerald-200">webView.settings.javaScriptEnabled = true
+webView.settings.domStorageEnabled = true
+webView.loadUrl("file:///android_asset/index.html")</pre>
+          </div>
+        </div>
+
+        <button id="btn-copy-share-note" class="w-full py-2.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-sm">
+          Copy Quick Setup Checklist
+        </button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-sky-400/50 text-sky-200 text-xs font-semibold shadow-xl"></div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'reverse_study_buddy_v1';
+
+      const PERSONAS = {
+        freshman: {
+          name: 'Confused Freshman',
+          badge: 'Confused Freshman',
+          opening: (topic) => `Wait... you're supposed to teach me **${topic}**, and honestly I'm already lost. Don't throw jargon at me—give me a real example first!`,
+          pushback: [
+            'Okay, that sounded smart for two seconds, but what happens in an edge case?',
+            'Wait—are you sure? My roommate told me the exact opposite. Prove it with a concrete example.',
+            'I think I only half-get it. Can you compare it to something everyday?'
+          ]
+        },
+        skeptic: {
+          name: 'Skeptical Skeptic',
+          badge: 'Skeptical Skeptic',
+          opening: (topic) => `Convince me **${topic}** actually matters. Right now it feels like textbook fluff—why would I care?`,
+          pushback: [
+            'Nice buzzwords, still not convinced. Where does that break down in real life?',
+            'Sounds like a shortcut someone invented to confuse students. Give me a trade-off.',
+            'Okay, fair point... mostly. What is the biggest misconception people have here?'
+          ]
+        },
+        pedant: {
+          name: 'Literal Pedant',
+          badge: 'Literal Pedant',
+          opening: (topic) => `Let's be precise about **${topic}**. Loose analogies won't pass my grading rubric—define the exact mechanism.`,
+          pushback: [
+            'Careful: your analogy blurs two distinct concepts. Specify the exact condition or rule.',
+            'Technically incomplete. What are the inputs, constraints, or exceptions?',
+            'Better, though I still need the crisp distinction before I raise my score.'
+          ]
+        }
+      };
+
+      const PRESET_TOPICS = [
+        {
+          id: 'sql-joins',
+          title: 'SQL & MySQL Joins',
+          tag: 'Databases',
+          summary: 'INNER vs LEFT vs RIGHT joins, keys, and NULLs.',
+          keywords: ['inner', 'left', 'right', 'key', 'match', 'null', 'table', 'on'],
+          rubric: [
+            { id: 'r1', label: 'Explains matching rows via join condition (ON / keys)', terms: ['key', 'on', 'match', 'column', 'foreign', 'primary'] },
+            { id: 'r2', label: 'Distinguishes INNER JOIN from LEFT JOIN', terms: ['inner', 'left', 'overlap', 'intersection', 'all'] },
+            { id: 'r3', label: 'Mentions NULL behavior for unmatched rows', terms: ['null', 'unmatched', 'missing', 'empty'] },
+            { id: 'r4', label: 'Gives a concrete two-table example', terms: ['users', 'orders', 'table', 'customer', 'example', 'id'] }
+          ],
+          hints: [
+            'Use two tables like Customers and Orders.',
+            'Ask yourself: if a customer has 0 orders, which join still shows them?',
+            'Explain what appears in the columns when there is no match.'
+          ],
+          quiz: 'Quick quiz: Table A has 3 rows and Table B has 2 rows, and only 1 ID matches. How many rows does INNER JOIN return vs LEFT JOIN (assuming no duplicate IDs)?'
+        },
+        {
+          id: 'grammar-clauses',
+          title: 'English Grammar: Clauses & Tenses',
+          tag: 'Language',
+          summary: 'Independent vs dependent clauses and tense consistency.',
+          keywords: ['clause', 'independent', 'dependent', 'subject', 'verb', 'tense', 'because', 'complete'],
+          rubric: [
+            { id: 'r1', label: 'Identifies subject + verb as core of a clause', terms: ['subject', 'verb', 'predicate'] },
+            { id: 'r2', label: 'Contrasts independent vs dependent clauses', terms: ['independent', 'dependent', 'subordinate', 'complete', 'fragment'] },
+            { id: 'r3', label: 'Shows how conjunctions create dependency', terms: ['because', 'although', 'when', 'if', 'conjunction'] },
+            { id: 'r4', label: 'Explains tense alignment across time frames', terms: ['tense', 'past', 'present', 'future', 'perfect'] }
+          ],
+          hints: [
+            'Test whether a group of words can stand alone as a sentence.',
+            'Show what happens when you put "Although" in front of a complete sentence.',
+            'Give one corrected example fixing a tense shift.'
+          ],
+          quiz: 'Quick quiz: Is "Because she finished the lab early" a complete sentence or a dependent clause—and how would you fix it?'
+        },
+        {
+          id: 'ijarah-riba',
+          title: 'Islamic Banking: Ijarah vs Riba',
+          tag: 'Finance',
+          summary: 'Asset leasing & risk sharing vs interest on money.',
+          keywords: ['lease', 'asset', 'ownership', 'interest', 'riba', 'risk', 'usufruct', 'maintenance'],
+          rubric: [
+            { id: 'r1', label: 'Defines Riba as predetermined return/interest on debt', terms: ['interest', 'debt', 'loan', 'riba', 'fixed'] },
+            { id: 'r2', label: 'Defines Ijarah as leasing usufruct of a real asset', terms: ['lease', 'rent', 'asset', 'usufruct', 'property'] },
+            { id: 'r3', label: 'Highlights lessor ownership & risk responsibilities', terms: ['ownership', 'owner', 'risk', 'maintenance', 'insurance'] },
+            { id: 'r4', label: 'Contrasts late-fee / default treatment', terms: ['default', 'penalty', 'charity', 'late'] }
+          ],
+          hints: [
+            'Compare lending cash for extra cash vs owning a car and renting its use.',
+            'Who bears major structural repair risk in an authentic Ijarah?',
+            'Mention what must exist before rent can be earned.'
+          ],
+          quiz: 'Quick quiz: In an Ijarah contract, if the leased machine breaks down due to a manufacturing defect, who owns the repair responsibility and why?'
+        },
+        {
+          id: 'packet-switching',
+          title: 'Networking & Packet Switching',
+          tag: 'Computer Networks',
+          summary: 'Packets, headers, routing, reassembly & reliability.',
+          keywords: ['packet', 'header', 'route', 'router', 'ip', 'tcp', 'reassemble', 'circuit', 'latency'],
+          rubric: [
+            { id: 'r1', label: 'Explains breaking data into smaller packets', terms: ['packet', 'chunk', 'split', 'size', 'frame'] },
+            { id: 'r2', label: 'Mentions addressing/headers & dynamic routing', terms: ['header', 'ip', 'router', 'path', 'route', 'hop'] },
+            { id: 'r3', label: 'Contrasts with dedicated circuit switching', terms: ['circuit', 'dedicated', 'bandwidth', 'shared'] },
+            { id: 'r4', label: 'Covers out-of-order reassembly & packet loss', terms: ['order', 'reassemble', 'loss', 'drop', 'tcp', 'ack'] }
+          ],
+          hints: [
+            'Compare mailing one giant crate vs numbered postcards taking different routes.',
+            'Why is shared link utilization better than reserving a wire for one call?',
+            'What happens if packet #2 arrives after packet #3?'
+          ],
+          quiz: 'Quick quiz: If two packets from the same video call take different routers and one gets dropped, what two problems must the receiver solve?'
+        }
+      ];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return {
+          activeTab: 'teach',
+          persona: 'freshman',
+          topic: PRESET_TOPICS[0],
+          understanding: 12,
+          checkedRubricIds: [],
+          messages: [],
+          streak: 1,
+          lastActiveDate: new Date().toISOString().slice(0, 10),
+          history: []
+        };
+      }
+
+      let state = loadState();
+      if (!state.messages || state.messages.length === 0) {
+        state.messages = [
+          { role: 'ai', text: PERSONAS[state.persona].opening(state.topic.title), meta: 'Opening question' }
+        ];
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.add('hidden'), 2000);
+      }
+
+      function formatMarkdownLite(text) {
+        return text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+          .replace(/`([^`]+)`/g, '<code class="font-mono text-xs px-1 py-0.5 rounded bg-slate-950 text-sky-300">$1</code>')
+          .replace(/\n/g, '<br>');
+      }
+
+      function evaluateExplanation(userText) {
+        const lower = userText.toLowerCase();
+        const topic = state.topic;
+        const rubric = topic.rubric || [];
+        let newlyChecked = 0;
+
+        rubric.forEach((item) => {
+          if (!state.checkedRubricIds.includes(item.id)) {
+            const hit = item.terms.some((t) => lower.includes(t.toLowerCase()));
+            if (hit) {
+              state.checkedRubricIds.push(item.id);
+              newlyChecked++;
+            }
+          }
+        });
+
+        const keywordHits = (topic.keywords || []).filter((k) => lower.includes(k.toLowerCase())).length;
+        const hasExample = /example|e\.g\.|suppose|imagine|like a|table|order|customer|sentence|car|router/i.test(userText);
+        const lengthBonus = userText.trim().length > 75 ? 7 : userText.trim().length > 30 ? 4 : 1;
+
+        const delta = Math.min(28, newlyChecked * 11 + Math.min(10, keywordHits * 2) + (hasExample ? 5 : 0) + lengthBonus);
+        state.understanding = Math.min(100, state.understanding + delta);
+
+        const persona = PERSONAS[state.persona];
+        let reply = '';
+        if (state.understanding >= 85) {
+          reply = `Okay, I actually get **${topic.title}** now! You nailed the core distinction${hasExample ? ' with a clear example' : ''}. Want to hit **Challenge / Quiz Me** to lock in 100%?`;
+        } else if (newlyChecked > 0) {
+          const push = persona.pushback[state.messages.length % persona.pushback.length];
+          reply = `Ooh, +${newlyChecked} rubric point${newlyChecked > 1 ? 's' : ''}! ${push}`;
+        } else {
+          reply = `${persona.pushback[(state.messages.length + 1) % persona.pushback.length]} Try tapping **💡 Socratic Hint** or checking the **Rubric** tab for missing terms.`;
+        }
+
+        return { reply, delta };
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['teach', 'topics', 'rubric', 'history'].forEach((name) => {
+          document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== tab);
+        });
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('text-sky-300', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        document.getElementById('meter-strip').classList.toggle('hidden', tab !== 'teach');
+        renderSecondaryTabs();
+        saveState();
+      }
+
+      function renderChat() {
+        const container = document.getElementById('chat-messages');
+        container.innerHTML = '';
+        state.messages.forEach((m) => {
+          const wrap = document.createElement('div');
+          wrap.className = `msg-pop flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`;
+          const bubble = document.createElement('div');
+          bubble.className = m.role === 'user'
+            ? 'max-w-[84%] rounded-2xl rounded-br-sm bg-sky-500 text-slate-950 px-3.5 py-2.5 text-sm font-medium shadow'
+            : 'max-w-[86%] rounded-2xl rounded-bl-sm bg-card2 border border-slate-700/70 text-slate-100 px-3.5 py-2.5 text-sm leading-relaxed';
+          bubble.innerHTML = formatMarkdownLite(m.text);
+          if (m.meta) {
+            const tag = document.createElement('div');
+            tag.className = `text-[10px] mt-1 font-mono ${m.role === 'user' ? 'text-slate-900/75' : 'text-slate-400'}`;
+            tag.textContent = m.meta;
+            bubble.appendChild(tag);
+          }
+          wrap.appendChild(bubble);
+          container.appendChild(wrap);
+        });
+        container.scrollTop = container.scrollHeight;
+      }
+
+      function renderMeterAndHeader() {
+        document.getElementById('header-topic').textContent = state.topic.title;
+        document.getElementById('streak-count').textContent = state.streak;
+        document.getElementById('meter-value').textContent = `${state.understanding}%`;
+        document.getElementById('meter-fill').style.width = `${state.understanding}%`;
+        document.getElementById('persona-pill').textContent = PERSONAS[state.persona].badge;
+
+        document.querySelectorAll('.persona-btn').forEach((btn) => {
+          const active = btn.dataset.persona === state.persona;
+          btn.className = active
+            ? 'persona-btn shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-violet-500/20 border-violet-400 text-violet-200 transition'
+            : 'persona-btn shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border bg-card border-slate-800 text-slate-400 hover:text-slate-200 transition';
+        });
+      }
+
+      function renderSecondaryTabs() {
+        // Topics
+        const presetWrap = document.getElementById('preset-cards');
+        presetWrap.innerHTML = '';
+        PRESET_TOPICS.forEach((t) => {
+          const isCurrent = state.topic.id === t.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `w-full text-left rounded-2xl p-3.5 border transition ${
+            isCurrent
+              ? 'bg-sky-500/10 border-sky-400/60'
+              : 'bg-card border-slate-800 hover:border-slate-700'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm text-white">${t.title}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-sky-300">${t.tag}</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">${t.summary}</p>
+          `;
+          card.addEventListener('click', () => startTopic(t));
+          presetWrap.appendChild(card);
+        });
+
+        // Rubric
+        const rubric = state.topic.rubric || [];
+        document.getElementById('rubric-topic-label').textContent = state.topic.title;
+        document.getElementById('rubric-score-badge').textContent = `${state.checkedRubricIds.length} / ${rubric.length}`;
+
+        const checklist = document.getElementById('rubric-checklist');
+        checklist.innerHTML = '';
+        rubric.forEach((item) => {
+          const checked = state.checkedRubricIds.includes(item.id);
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = `w-full flex items-start gap-3 text-left rounded-2xl p-3 border transition ${
+            checked ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-card border-slate-800'
+          }`;
+          row.innerHTML = `
+            <span class="mt-0.5 w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
+              checked ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-500'
+            }">${checked ? '✓' : ''}</span>
+            <div>
+              <div class="text-xs font-semibold ${checked ? 'text-emerald-200' : 'text-slate-200'}">${item.label}</div>
+              <div class="text-[11px] text-slate-500 font-mono mt-0.5">Hints: ${item.terms.slice(0, 4).join(', ')}</div>
+            </div>
+          `;
+          row.addEventListener('click', () => {
+            if (checked) {
+              state.checkedRubricIds = state.checkedRubricIds.filter((id) => id !== item.id);
+            } else {
+              state.checkedRubricIds.push(item.id);
+            }
+            saveState();
+            renderSecondaryTabs();
+          });
+          checklist.appendChild(row);
+        });
+
+        const hintsList = document.getElementById('socratic-hints-list');
+        hintsList.innerHTML = (state.topic.hints || []).map((h) => `<li>${h}</li>`).join('');
+
+        // History
+        const hist = state.history || [];
+        document.getElementById('stat-sessions').textContent = hist.length;
+        document.getElementById('stat-streak').textContent = `${state.streak}d`;
+        const best = hist.reduce((m, s) => Math.max(m, s.understanding || 0), state.understanding);
+        document.getElementById('stat-best').textContent = `${best}%`;
+
+        const histList = document.getElementById('history-list');
+        if (hist.length === 0) {
+          histList.innerHTML = `<div class="rounded-2xl bg-card border border-slate-800 p-5 text-center text-xs text-slate-400">No saved sessions yet. Tap <strong>💾 Save Session</strong> in Teach mode.</div>`;
+        } else {
+          histList.innerHTML = hist.map((s, idx) => `
+            <div class="rounded-2xl bg-card border border-slate-800 p-3.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white truncate">${s.topicTitle}</div>
+                <div class="text-[11px] text-slate-400 font-mono">${s.personaName} · ${s.date}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 font-mono text-xs font-bold">${s.understanding}%</span>
+                <button data-load="${idx}" class="load-session px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Open</button>
+              </div>
+            </div>
+          `).join('');
+          histList.querySelectorAll('.load-session').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const s = hist[Number(btn.dataset.load)];
+              if (!s) return;
+              state.topic = s.topicSnapshot || state.topic;
+              state.persona = s.persona || 'freshman';
+              state.understanding = s.understanding || 0;
+              state.checkedRubricIds = s.checkedRubricIds || [];
+              state.messages = s.messages || [];
+              saveState();
+              renderMeterAndHeader();
+              renderChat();
+              switchTab('teach');
+              toast('Session loaded');
+            });
+          });
+        }
+      }
+
+      function startTopic(topicObj) {
+        state.topic = topicObj;
+        state.understanding = 10;
+        state.checkedRubricIds = [];
+        state.messages = [
+          { role: 'ai', text: PERSONAS[state.persona].opening(topicObj.title), meta: 'New topic' }
+        ];
+        saveState();
+        renderMeterAndHeader();
+        renderChat();
+        switchTab('teach');
+        toast(`Teaching: ${topicObj.title}`);
+      }
+
+      // Events
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.persona-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.persona = btn.dataset.persona;
+          state.messages.push({
+            role: 'ai',
+            text: `Switched to **${PERSONAS[state.persona].name}** mode. ${PERSONAS[state.persona].pushback[0]}`,
+            meta: 'Persona switched'
+          });
+          saveState();
+          renderMeterAndHeader();
+          renderChat();
+        });
+      });
+
+      const teachForm = document.getElementById('teach-form');
+      const teachInput = document.getElementById('teach-input');
+
+      teachInput.addEventListener('input', () => {
+        teachInput.style.height = 'auto';
+        teachInput.style.height = Math.min(teachInput.scrollHeight, 128) + 'px';
+      });
+
+      teachForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = teachInput.value.trim();
+        if (!text) return;
+
+        state.messages.push({ role: 'user', text, meta: 'You (Teacher)' });
+        const { reply, delta } = evaluateExplanation(text);
+        state.messages.push({ role: 'ai', text: reply, meta: `+${delta}% understanding` });
+
+        teachInput.value = '';
+        teachInput.style.height = 'auto';
+        saveState();
+        renderMeterAndHeader();
+        renderChat();
+      });
+
+      document.getElementById('btn-hint').addEventListener('click', () => {
+        const hints = state.topic.hints || ['Break it down with a concrete example.'];
+        const hint = hints[state.messages.length % hints.length];
+        state.messages.push({ role: 'ai', text: `💡 **Socratic Hint:** ${hint}`, meta: 'Hint' });
+        saveState();
+        renderChat();
+      });
+
+      document.getElementById('btn-quiz').addEventListener('click', () => {
+        const q = state.topic.quiz || `Explain one edge case of ${state.topic.title} without using technical jargon.`;
+        state.messages.push({ role: 'ai', text: `⚡ **Pop Challenge:** ${q}`, meta: 'Quiz check' });
+        saveState();
+        renderChat();
+      });
+
+      document.getElementById('btn-save-session').addEventListener('click', () => {
+        state.history = state.history || [];
+        state.history.unshift({
+          topicTitle: state.topic.title,
+          topicSnapshot: state.topic,
+          persona: state.persona,
+          personaName: PERSONAS[state.persona].name,
+          understanding: state.understanding,
+          checkedRubricIds: [...state.checkedRubricIds],
+          messages: [...state.messages],
+          date: new Date().toLocaleDateString()
+        });
+        state.history = state.history.slice(0, 20);
+        saveState();
+        renderSecondaryTabs();
+        toast('Session saved to History');
+      });
+
+      document.getElementById('btn-reset-chat').addEventListener('click', () => {
+        startTopic(state.topic);
+      });
+
+      document.getElementById('btn-start-custom').addEventListener('click', () => {
+        const title = document.getElementById('custom-topic-title').value.trim();
+        if (!title) {
+          toast('Enter a topic name first');
+          return;
+        }
+        const kwRaw = document.getElementById('custom-topic-keywords').value;
+        const keywords = kwRaw
+          ? kwRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+          : title.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+
+        const customTopic = {
+          id: 'custom-' + Date.now(),
+          title,
+          tag: 'Custom',
+          summary: 'Custom student-defined study topic.',
+          keywords,
+          rubric: [
+            { id: 'c1', label: 'States a clear plain-language definition', terms: keywords.slice(0, 2).concat(['means', 'is', 'defined']) },
+            { id: 'c2', label: 'Provides a real-world analogy or example', terms: ['example', 'like', 'imagine', 'analogy'] },
+            { id: 'c3', label: 'Explains trade-offs, limits, or exceptions', terms: ['but', 'however', 'limit', 'trade', 'exception', 'risk'] },
+            { id: 'c4', label: 'Summarizes takeaway in one sentence', terms: ['summary', 'overall', 'so', 'therefore'] }
+          ],
+          hints: [
+            `Explain ${title} as if talking to a 12-year-old.`,
+            'Give one real example where it works and one where it fails.'
+          ],
+          quiz: `In two sentences, explain ${title} and name one common mistake beginners make.`
+        };
+        startTopic(customTopic);
+      });
+
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        state.history = [];
+        saveState();
+        renderSecondaryTabs();
+        toast('History cleared');
+      });
+
+      const modal = document.getElementById('phone-modal');
+      document.getElementById('btn-phone-guide').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('btn-close-modal').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+
+      document.getElementById('btn-copy-share-note').addEventListener('click', () => {
+        const note = 'Open reverse_study_buddy.html on mobile browser -> Add to Home Screen. Or put in Android assets/index.html inside a WebView.';
+        const ta = document.createElement('textarea');
+        ta.value = note;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        toast('Setup note copied');
+      });
+
+      // Init
+      renderMeterAndHeader();
+      renderChat();
+      renderSecondaryTabs();
+      switchTab(state.activeTab || 'teach');
+    })();
+  </script>
+</body>
+</html>
